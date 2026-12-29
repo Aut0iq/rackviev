@@ -1,0 +1,10 @@
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.run
+runtime/
+__pycache__/
+node_modules/
+.env
+*.log
+*.bin

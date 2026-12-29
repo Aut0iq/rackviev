@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RackView — Порты</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="app.css?v=4" />
+    <link rel="stylesheet" href="ports.css?v=4" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="logo.svg" width="36" height="36" alt="" />RackView</div>
+      <i class="divider"></i>
+      <nav aria-label="Страницы">
+        <a id="tableLink" href="#ports" data-icon="table">Порты</a>
+        <a id="rackLink" href="#rack" data-icon="cube">Шкаф</a>
+      </nav>
+      <div class="spacer"></div>
+      <div class="history">
+        <button id="undo" data-icon="undo" title="Отменить (Ctrl+Z)" disabled></button>
+        <button id="redo" data-icon="redo" title="Повторить (Ctrl+Y)" disabled></button>
+      </div>
+      <i class="divider"></i>
+      <button id="files" class="outline" data-icon="download" title="Экспорт и импорт схемы">
+        <span>Экспорт</span>
+      </button>
+      <button id="add" class="primary" data-icon="plus" title="Добавить кабель">
+        <span>Добавить кабель</span>
+      </button>
+    </header>
+    <main id="registry" aria-label="Таблица портов">
+      <div id="catalog">
+        <div id="deviceStrip" role="group" aria-label="Выбор устройства"></div>
+        <section id="portBook">
+          <div class="tools">
+            <h1 id="portTitle">Порты</h1>
+            <label class="find" data-icon="search">
+              <input
+                id="query"
+                type="search"
+                placeholder="Поиск по портам"
+                aria-label="Поиск по портам, адресам, кабелям и комментариям"
+              />
+            </label>
+            <select id="vlanFilter" aria-label="Сеть">
+              <option value="">Все VLAN</option>
+            </select>
+            <select id="stateFilter" aria-label="Статус порта">
+              <option value="">Все порты</option>
+              <option value="busy">Подключены</option>
+              <option value="free">Свободны</option>
+              <option value="note">С комментарием</option>
+            </select>
+          </div>
+          <div id="tableScroll">
+            <table aria-label="Настройки и подключения портов">
+              <thead>
+                <tr>
+                  <th>Порт</th>
+                  <th>VLAN</th>
+                  <th>Назначение</th>
+                  <th>Подключение</th>
+                  <th>Комментарий</th>
+                </tr>
+              </thead>
+              <tbody id="portRows"></tbody>
+            </table>
+            <div id="empty" hidden>
+              Подходящих портов нет<button id="clearFilters" class="outline">Сбросить фильтры</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <main id="cabinet" aria-label="Коммутационный шкаф" hidden>
+      <section id="stage" aria-label="Интерактивная модель коммутационного шкафа">
+        <canvas
+          id="scene"
+          tabindex="0"
+          aria-label="Вращение стрелками, масштаб клавишами плюс и минус. Список портов доступен в панели оборудования."
+        ></canvas>
+        <div class="bar">
+          <div class="group">
+            <button data-icon="cube" id="persp" aria-pressed="true" title="3D со свободным вращением">
+              3D
+            </button>
+            <button data-icon="lock" id="front" aria-pressed="false" title="Зафиксировать 3D-вид спереди">
+              Спереди
+            </button>
+            <button data-icon="front" id="flat" aria-pressed="false" title="Плоская схема спереди">2D</button>
+          </div>
+          <div class="group">
+            <button id="lettering" data-icon="text" aria-pressed="true" title="Показать или скрыть надписи">
+              Надписи
+            </button>
+            <button id="wires" data-icon="wire" aria-pressed="true" title="Показать или скрыть кабели">
+              Кабели
+            </button>
+          </div>
+          <div class="spacer"></div>
+          <div class="group"><button data-icon="max" id="expand" title="Развернуть модель"></button></div>
+        </div>
+        <div id="zoom" class="group">
+          <button id="less" data-icon="minus" title="Уменьшить"></button
+          ><button id="percent" title="Масштаб 100%">100%</button>
+          <button id="more" data-icon="plus" title="Увеличить"></button><i class="divider"></i>
+          <button id="fit" data-icon="focus" title="Вернуть исходный вид"></button>
+        </div>
+        <canvas id="axis" width="164" height="164" aria-hidden="true"></canvas>
+        <div id="tip" hidden></div>
+      </section>
+      <aside id="panel" aria-label="Сведения о шкафе"></aside>
+    </main>
+    <footer>
+      <div id="saveState" data-icon="check" role="status">Схема на сервере</div>
+      <div id="guide" hidden>
+        <span id="rotateHint" data-icon="mouse">Вращение</span
+        ><span data-icon="move">Shift + мышь · Перемещение</span><span data-icon="scroll">Масштаб</span>
+      </div>
+      <div class="spacer"></div>
+      <button id="help" data-icon="info">Пример коммутации</button>
+    </footer>
+    <div id="toast" role="status" hidden></div>
+    <div id="syncAlert" role="alert" hidden>
+      <span></span>
+      <button id="recover" hidden>Скачать свои правки и открыть серверную схему</button>
+    </div>
+    <dialog id="modal"></dialog>
+    <div id="startup">Запустите сервер через start.cmd и откройте http://127.0.0.1:5173/</div>
+    <script id="initial" type="application/json"><!--RACK_DATA--></script>
+    <script src="network.js?v=4"></script>
+    <script src="sync.js?v=4"></script>
+    <script src="rack.js?v=4"></script>
+    <script src="app.js?v=4"></script>
+    <script src="ports.js?v=4"></script>
+  </body>
+</html>

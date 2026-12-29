@@ -1,0 +1,699 @@
+nav,
+nav a,
+.tools,
+#deviceStrip,
+#saveState,
+.portName,
+.chip,
+.note,
+.find {
+  display: flex;
+  align-items: center;
+}
+nav {
+  height: 100%;
+  gap: 19px;
+}
+nav a {
+  height: 100%;
+  text-decoration: none;
+  font-weight: 600;
+  gap: 8px;
+  color: #627187;
+  border-bottom: 3px solid transparent;
+  padding: 3px 6px 0;
+}
+nav a:hover,
+nav a[aria-current='page'] {
+  color: var(--blue);
+}
+nav a[aria-current='page'] {
+  border-color: var(--blue);
+}
+#toast {
+  position: fixed;
+  z-index: 20;
+}
+#saveState {
+  gap: 7px;
+}
+#saveState svg {
+  color: #18a371;
+}
+.tipNote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 105px;
+  overflow: hidden;
+  padding-top: 6px;
+  border-top: 1px solid #ffffff30;
+  margin-top: 6px;
+}
+#desca,
+#descb {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#registry {
+  background: #f4f6fa;
+  padding: var(--pad);
+}
+#catalog {
+  max-width: 1640px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+#deviceStrip {
+  display: grid;
+  grid-template-columns: 78px repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+#deviceStrip button {
+  height: 84px;
+  gap: 13px;
+  border: 1px solid #dfe5ec;
+  box-shadow: 0 1px 3px #16275808;
+  background: #fff;
+  border-radius: 11px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 0 clamp(11px, 1.15vw, 20px);
+}
+#deviceStrip button:first-child {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+#deviceStrip button:hover {
+  border-color: #9bbaff;
+}
+#deviceStrip button[aria-pressed='true'] {
+  color: #1b58d5;
+  border-color: #3372f5;
+  box-shadow: inset 0 0 0 0.5px #3372f5;
+  background: #f0f5ff;
+}
+#deviceStrip span:not(.thumb) {
+  min-width: 0;
+}
+#deviceStrip b {
+  font-size: 14px;
+  font-weight: 630;
+  display: block;
+}
+#deviceStrip small,
+td small {
+  font-size: 12px;
+  line-height: 1.45;
+  display: block;
+  margin-top: 4px;
+  color: #657389;
+  font-weight: 430;
+}
+#deviceStrip small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#portBook {
+  background: white;
+  border: 1px solid #dfe5ed;
+  box-shadow: 0 2px 6px #0f172a05;
+  border-radius: 13px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.tools {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 19px 22px;
+}
+#portTitle {
+  display: flex;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -0.04em;
+  margin-right: auto;
+  gap: 11px;
+}
+#portTitle .count {
+  font-size: 13px;
+  padding: 3px 8px;
+  letter-spacing: 0;
+}
+#routerInfo {
+  color: var(--blue);
+  font-size: 12px;
+  letter-spacing: 0;
+  gap: 5px;
+  padding: 0 6px;
+  min-height: 28px;
+}
+#routerInfo svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 980px) {
+  #routerInfo span {
+    display: none;
+  }
+  #portTitle {
+    gap: 6px;
+  }
+  #routerInfo {
+    padding: 0 3px;
+  }
+}
+@media (min-width: 761px) {
+  #portTitle small {
+    display: none;
+  }
+}
+.tools select,
+.tools input {
+  height: 37px;
+  font-size: 13px;
+  border-color: #dbe1e9;
+  color: #3f5066;
+  background: #fff;
+}
+.tools select {
+  width: auto;
+  padding: 0 9px;
+  cursor: pointer;
+}
+.find {
+  position: relative;
+  width: clamp(215px, 22vw, 340px);
+}
+.find input {
+  padding-left: 37px;
+}
+.find svg {
+  position: absolute;
+  left: 11px;
+  color: #738298;
+}
+#tableScroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d4ddea transparent;
+  flex: 1;
+}
+table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 13px;
+}
+th,
+td {
+  font-weight: 460;
+  padding: 9px 16px;
+  vertical-align: middle;
+  border-bottom: 1px solid #e8ecf1;
+}
+th:first-child {
+  padding-left: 22px;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f7f9fc;
+  color: #627086;
+  font-weight: 570;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  height: 40px;
+}
+thead th:nth-child(1) {
+  width: 15%;
+}
+thead th:nth-child(2) {
+  width: 13%;
+}
+thead th:nth-child(3) {
+  width: 22%;
+}
+thead th:nth-child(4) {
+  width: 21%;
+}
+tbody tr:hover,
+tbody tr:focus-within {
+  background: #f9fbfe;
+}
+tbody th {
+  height: 61px;
+}
+.portName {
+  gap: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.portName svg {
+  color: #7a8aa0;
+}
+.chip {
+  display: inline-flex;
+  font-weight: 570;
+  gap: 7px;
+  background: color-mix(in srgb, var(--color) 10%, white);
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: #283448;
+}
+.chip .dot {
+  width: 8px;
+  height: 8px;
+}
+.dash,
+.blocked {
+  color: #8794a8;
+}
+td small {
+  margin-top: 2px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.patch {
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  white-space: normal;
+  font-size: 13px;
+  padding: 3px 8px;
+  margin-left: -8px;
+  color: #66788e;
+  font-weight: 490;
+  overflow-wrap: anywhere;
+}
+.patch svg {
+  width: 15px;
+}
+.patch.connected {
+  color: #22314a;
+  font-weight: 560;
+}
+.patch.connected small {
+  font-size: 11.5px;
+}
+.patch:hover:enabled {
+  color: var(--blue);
+  background: #eaf1ff;
+}
+.note {
+  position: relative;
+  cursor: text;
+}
+.note svg {
+  position: absolute;
+  left: 9px;
+  width: 14px;
+  color: #8998ab;
+  pointer-events: none;
+}
+.note textarea {
+  border: 1px solid transparent;
+  font: inherit;
+  color: var(--ink);
+  font-weight: 430;
+  width: 100%;
+  height: 36px;
+  background: transparent;
+  resize: none;
+  line-height: 18px;
+  padding: 8px 8px 8px 31px;
+  border-radius: 6px;
+  outline: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.note textarea::placeholder {
+  color: #828fa2;
+}
+.note textarea:hover {
+  background: #fff;
+  border-color: #dbe1ea;
+}
+.note textarea:focus {
+  border-color: #5689f1;
+  box-shadow: 0 0 0 2px #e6efff;
+  background: #fff;
+}
+.note:focus-within svg {
+  color: var(--blue);
+}
+#empty {
+  padding: 60px;
+  text-align: center;
+  color: #506078;
+}
+#empty button {
+  margin: 14px auto;
+}
+#flat,
+#persp {
+  font-size: 13px;
+  gap: 6px;
+}
+@media (min-width: 1500px) {
+  table,
+  .patch {
+    font-size: 14px;
+  }
+  tbody th {
+    height: 67px;
+  }
+  #deviceStrip button {
+    height: 94px;
+  }
+}
+@media (max-width: 1370px) {
+  #deviceStrip {
+    gap: 9px;
+    grid-template-columns: 64px repeat(5, minmax(0, 1fr));
+  }
+  #deviceStrip button {
+    gap: 8px;
+    padding: 0 9px;
+  }
+  #deviceStrip .thumb {
+    transform: scale(0.84);
+    margin-inline: -4px;
+  }
+  #deviceStrip small {
+    font-size: 11px;
+  }
+  #deviceStrip b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1140px) {
+  #deviceStrip .thumb {
+    display: none;
+  }
+  #deviceStrip button {
+    height: 72px;
+    padding: 0 13px;
+  }
+  #deviceStrip small {
+    line-height: 1.2;
+  }
+  th,
+  td {
+    padding: 7px 10px;
+  }
+  th:first-child {
+    padding-left: 15px;
+  }
+  .tools {
+    padding: 15px;
+  }
+  #portTitle {
+    font-size: 18px;
+  }
+  .tools select {
+    max-width: 144px;
+  }
+  .tools select#vlanFilter {
+    max-width: 115px;
+  }
+  #catalog {
+    gap: 14px;
+  }
+  .bar button {
+    font-size: 12px;
+  }
+  #stage .bar {
+    gap: 6px;
+  }
+  #stage .bar button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 950px) {
+  #deviceStrip {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: none;
+  }
+  #deviceStrip button {
+    flex: none;
+  }
+  .bar #lettering,
+  .bar #wires {
+    font-size: 0;
+    gap: 0;
+  }
+  .tools {
+    gap: 8px;
+  }
+  .tools select {
+    max-width: 126px;
+  }
+  .find {
+    width: 185px;
+  }
+  nav {
+    gap: 10px;
+  }
+  .portName svg {
+    display: none;
+  }
+  th,
+  td {
+    padding: 7px;
+  }
+  thead th:nth-child(1) {
+    width: 13%;
+  }
+  thead th:nth-child(3) {
+    width: 21%;
+  }
+  .note textarea {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  #registry {
+    padding: 11px;
+  }
+  #deviceStrip button {
+    height: 55px;
+    padding: 0 11px;
+    flex: 1;
+    justify-content: center;
+  }
+  #deviceStrip button:first-child {
+    gap: 4px;
+    flex-direction: row;
+  }
+  #deviceStrip button:first-child svg {
+    display: none;
+  }
+  #deviceStrip button span b {
+    font-size: 0;
+  }
+  #deviceStrip button span b:before {
+    content: attr(data-id);
+    font-size: 14px;
+  }
+  #deviceStrip small {
+    display: none;
+  }
+  #catalog {
+    gap: 10px;
+  }
+  #portTitle {
+    font-size: 16px;
+    flex-basis: 100%;
+  }
+  #portTitle .count {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+  #portTitle small {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 480;
+    letter-spacing: -0.02em;
+  }
+  .tools {
+    padding: 13px 12px;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .find {
+    width: auto;
+    flex: 1;
+    min-width: 85px;
+  }
+  .find svg {
+    width: 14px;
+    left: 6px;
+  }
+  .find input {
+    padding: 0 2px 0 24px;
+  }
+  .tools select,
+  .tools select#vlanFilter {
+    width: 28%;
+    padding-inline: 4px;
+  }
+  .tools input,
+  .tools select {
+    height: 33px;
+    font-size: 12px;
+  }
+  table,
+  tbody {
+    display: block;
+  }
+  thead {
+    display: none;
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 6px;
+    border-bottom: 1px solid #dce3ec;
+    padding: 12px 14px;
+    align-items: center;
+  }
+  tbody td,
+  tbody th:first-child {
+    border: 0;
+    height: auto;
+    padding: 0;
+  }
+  tbody td:nth-child(2) {
+    text-align: right;
+  }
+  tbody td:last-child {
+    grid-column: span 2;
+  }
+  .portName svg {
+    display: block;
+  }
+  .note textarea {
+    border-color: #e3e9f1;
+    background: #fbfcfe;
+    font-size: 14px;
+  }
+  .patch {
+    margin: 0 0 0 auto;
+    padding-right: 0;
+  }
+  .dash {
+    display: none;
+  }
+  #saveState {
+    font-size: 11px;
+    gap: 4px;
+  }
+  footer #help {
+    font-size: 11px;
+  }
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  nav {
+    gap: 5px;
+  }
+  nav a {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 4px;
+  }
+  nav a svg {
+    display: none;
+  }
+  #stage .bar button {
+    padding-inline: 6px;
+  }
+  #persp svg,
+  #flat svg {
+    display: none;
+  }
+  .bar #front {
+    font-size: 11px;
+    gap: 4px;
+  }
+  #stage .bar .group {
+    gap: 1px;
+  }
+  #deviceStrip button {
+    height: 40px;
+  }
+}
+@media (max-width: 400px) {
+  #saveState svg,
+  #help svg {
+    display: none;
+  }
+  #deviceStrip button {
+    padding-inline: 7px;
+  }
+  header {
+    gap: 4px;
+  }
+  .history button {
+    padding-inline: 3px;
+  }
+  #stage .bar button {
+    padding-inline: 4px;
+  }
+  #stage .bar {
+    gap: 3px;
+  }
+}
+#startup, #syncAlert {
+  position: fixed;
+  z-index: 20;
+  padding: 14px 18px;
+  background: #fff6e6;
+  color: #804312;
+}
+#startup {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #f7f9fc;
+  color: #21324a;
+}
+#syncAlert {
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #e8c794;
+  border-radius: 10px;
+  width: max-content;
+  max-width: 92vw;
+}
+#recover {
+  margin-top: 8px;
+  color: #174fbd;
+  background: white;
+  padding: 8px;
+}
+#saveState {
+  margin-right: 22px;
+}
+@media (max-width: 970px) {
+  footer #guide {
+    display: none;
+  }
+}
