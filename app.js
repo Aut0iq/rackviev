@@ -85,8 +85,11 @@ const description = (d) =>
     ? '48 × RJ-45 и 4 × RJ-45/SFP · L2'
     : d.ip
       ? d.count + ' × RJ-45 и 2 × SFP+'
-      : d.count + ' порта · Неуправляемый';
-const model = (d) => (d.id === 'SW2' ? d.model + ' · 24 порта' : d.model);
+      : d.floor
+        ? '24 × RJ-45 · ' + areaName(d.floor)
+        : d.count + ' порта · Неуправляемый';
+const model = (d) =>
+  d.floor ? '24 порта · ' + d.model.toLowerCase() : d.id === 'SW2' ? d.model + ' · 24 порта' : d.model;
 const thumb = (d) => '<span class="thumb ' + (d.ip ? 'white ' : '') + d.id + '"><i></i></span>';
 const portInfo = (p) =>
   [
@@ -172,7 +175,7 @@ const item = (c) =>
 function overview() {
   return (
     '<div class="list">' +
-    devices
+    areaDevices[0]
       .map(
         (d) =>
           '<button class="item" data-device="' +
@@ -188,6 +191,23 @@ function overview() {
           '</small></span>' +
           icon('right') +
           '</button>',
+      )
+      .join('') +
+    '</div><div class="floorPairs"><h2>Этажные коммутаторы</h2>' +
+    floors
+      .slice(1)
+      .map(
+        (n) =>
+          '<div><button data-area="' +
+          n +
+          '">' +
+          dot(colors[n - 1]) +
+          areaName(n) +
+          '</button>' +
+          areaDevices[n]
+            .map((d) => '<button class="item" data-device="' + d.id + '">' + d.id + '</button>')
+            .join('') +
+          '</div>',
       )
       .join('') +
     '</div><div class="legend"><h2>Сети VLAN</h2>' +
@@ -292,7 +312,9 @@ function renderPanel(reset = false) {
     panel.innerHTML =
       '<div class="tabs"><button class="' +
       (mode === 'devices' ? 'selected' : '') +
-      '" id="devices">Устройства <b class="count">5</b></button><button class="' +
+      '" id="devices">Устройства <b class="count">' +
+      devices.length +
+      '</b></button><button class="' +
       (mode === 'cables' ? 'selected' : '') +
       '" id="cables">Кабели <b class="count">' +
       cables.length +
@@ -321,6 +343,11 @@ function renderPanel(reset = false) {
 }
 function select(sel) {
   if (document.body.classList.contains('wide')) toggleWide();
+  if (sel?.device) {
+    const floor = getDevice(sel.device).floor || 0;
+    if ((!view.flat && floor !== view.floor) || (view.flat && view.region >= 0 && view.region !== floor))
+      locate(floor);
+  }
   selection = sel;
   view.hover = null;
   tip.hidden = true;
@@ -329,12 +356,14 @@ function select(sel) {
 function panelObject(b) {
   if (!b) return;
   const { device, link, net, port } = b.dataset;
+  if (b.dataset.area) return { area: +b.dataset.area };
   if (device) return { device };
   if (net) return { vlan: +net };
   if (port) return { port, cable: attached(port) };
   if (link != null) return { cable: cables[link] };
 }
 function activate(o) {
+  if (o?.area !== undefined) return locate(o.area);
   if (o?.cable) editCable(o.cable);
   else if (o?.port) {
     if (ports[o.port].pair && attached(ports[o.port].pair)) return toast('Парный комбо-порт уже занят');
@@ -344,6 +373,7 @@ function activate(o) {
 panel.onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.area) return locate(+b.dataset.area);
   if (b.dataset.notes) {
     selectedDevice = b.dataset.notes;
     resetFilters();
@@ -398,7 +428,16 @@ function step(from, to, message) {
 $('#undo').onclick = () => step(historyBack, historyNext, 'Изменение отменено');
 $('#redo').onclick = () => step(historyNext, historyBack, 'Изменение повторено');
 function editCable(c, start, end) {
-  const options = devices.map((d) => '<option>' + d.id + '</option>').join('');
+  const options = floors
+    .map(
+      (n) =>
+        '<optgroup label="' +
+        areaName(n) +
+        '">' +
+        areaDevices[n].map((d) => '<option value="' + d.id + '">' + d.id + '</option>').join('') +
+        '</optgroup>',
+    )
+    .join('');
   function endpoint(id, name) {
     return (
       '<label for="dev' +
@@ -505,7 +544,9 @@ function editCable(c, start, end) {
     const dev = $('#dev' + id),
       sel = $('#' + id);
     const val = id === 'a' ? c?.a || start : c?.b || end;
-    dev.value = ports[val]?.device || (id === 'a' ? 'SW1' : '');
+    dev.value =
+      ports[val]?.device ||
+      (id === 'a' ? areaDevices[view.flat ? Math.max(view.region, 0) : view.floor][0].id : '');
     refresh(id, val);
     sel.onchange = dev.onchange = () => {
       refresh(id, sel.value);
@@ -555,7 +596,7 @@ $('#files').onclick = () => {
     const f = e.target.files[0];
     if (!f) return;
     try {
-      if (f.size > 1500000) throw Error('Слишком большой файл');
+      if (f.size > 4000000) throw Error('Слишком большой файл');
       const data = JSON.parse(await f.text());
       if (data.rackView !== 1) throw Error('Нужен JSON схемы RackView');
       commit(
@@ -573,7 +614,7 @@ $('#files').onclick = () => {
 $('#help').onclick = () => {
   showModal(
     'О схеме',
-    '<p>Адреса и VLAN взяты из экспортов RouterOS. На A1 ether2 и A2 ether1 настроены транки. Физические соединения и номера кабинетов экспорты не подтверждают. Точная модель TP-Link неизвестна. SW1 и SW3 показаны как D-Link DGS-1210-52 без заданной конфигурации.</p><p>По сводке агрегация перенесена и серверы получили новые адреса. В экспортах A1 и A2 нет интерфейсов bonding. Назначение BOOT для A1 ether16 взято из сводки.</p><p>Кабели и комментарии сохраняются на сервере в SQLite. У всех пользователей общая схема. Изменения в RackView не меняют настройки оборудования.</p><h3>Как переключить кабель</h3><p>Перетащите штекер на свободный порт или нажмите на кабель, чтобы задать оба конца. Для новой перемычки протяните линию между свободными портами. Надпись служит для номера кабинета или названия линии.</p><p>Вращайте шкаф мышью, меняйте масштаб колесом и перемещайте с зажатым Shift. На сенсорном экране используйте два пальца для перемещения и масштаба.</p>' +
+    '<p>Адреса и VLAN взяты из экспортов RouterOS. На A1 ether2 и A2 ether1 настроены транки. Физические соединения и номера кабинетов экспорты не подтверждают. Для F1-1 — F5-2 показаны два ряда по 12 портов. Марки и назначения портов не указаны. В 2D нажмите на заголовок группы, чтобы приблизить её. Точная модель TP-Link неизвестна. SW1 и SW3 показаны как D-Link DGS-1210-52 без заданной конфигурации.</p><p>По сводке агрегация перенесена и серверы получили новые адреса. В экспортах A1 и A2 нет интерфейсов bonding. Назначение BOOT для A1 ether16 взято из сводки.</p><p>Кабели и комментарии сохраняются на сервере в SQLite. У всех пользователей общая схема. Изменения в RackView не меняют настройки оборудования.</p><h3>Как переключить кабель</h3><p>Перетащите штекер на свободный порт или нажмите на кабель, чтобы задать оба конца. Для новой перемычки протяните линию между свободными портами. Надпись служит для номера кабинета или названия линии.</p><p>Вращайте шкаф мышью, меняйте масштаб колесом и перемещайте с зажатым Shift. На сенсорном экране используйте два пальца для перемещения и масштаба.</p>' +
       (cables.some((c) => c.sample)
         ? '<button id="samples" class="outline">Убрать примеры кабелей</button>'
         : ''),
@@ -611,9 +652,27 @@ function zoom(next, x = 0, y = 0) {
   view.zoom = z;
   camera();
 }
+const locationMenu = $('#rackLocation');
+function locate(area) {
+  panel.querySelectorAll('.lit').forEach((el) => el.classList.remove('lit'));
+  if (view.flat) view.region = area;
+  if (area >= 0) view.floor = area;
+  if (selection) select(null);
+  view.dx = view.dy = 0;
+  view.zoom = 1;
+  locationMenu.value = area;
+  camera();
+}
+locationMenu.onchange = () => locate(+locationMenu.value);
 function setCamera(mode) {
   view.flat = mode === 'flat';
   view.locked = view.flat || mode === 'front';
+  if (view.flat) view.region = -1;
+  else if (selection?.device) view.floor = getDevice(selection.device).floor || 0;
+  locationMenu.innerHTML = (view.flat ? [-1, ...floors] : floors)
+    .map((n) => '<option value="' + n + '">' + areaName(n) + '</option>')
+    .join('');
+  locationMenu.value = view.flat ? view.region : view.floor;
   canvas.setAttribute(
     'aria-label',
     (view.flat ? 'Схема 2D. ' : view.locked ? 'Вид спереди зафиксирован. ' : 'Вращение стрелками. ') +
@@ -665,11 +724,14 @@ function hover(x, y, obj) {
   if (p)
     for (const n of networks)
       if (inVlan(p, n.id)) panel.querySelector('[data-net="' + n.id + '"]')?.classList.add('lit');
-  let body = p
-    ? '<strong>' + portTitle(port) + '</strong><span>' + portInfo(p) + '</span>'
-    : d
-      ? deviceInfo(d)
-      : '';
+  let body =
+    obj.area !== undefined
+      ? '<strong>' + areaName(obj.area) + '</strong><span>Нажмите, чтобы приблизить</span>'
+      : p
+        ? '<strong>' + portTitle(port) + '</strong><span>' + portInfo(p) + '</span>'
+        : d
+          ? deviceInfo(d)
+          : '';
   if (c)
     body +=
       '<strong>' +
@@ -748,7 +810,10 @@ canvas.onpointermove = (e) => {
   if (hit?.port || hit?.cable) {
     const c = hit.cable;
     let from = hit.port || c.a;
-    if (!hit.port && c.b) {
+    const area = view.flat ? view.region : view.floor;
+    const visible = (id) => area < 0 || inArea(getDevice(ports[id].device), area);
+    if (c?.b && !visible(from)) from = c.b;
+    if (!hit.port && c.b && [c.a, c.b].every(visible)) {
       const dist = (id) => {
         let p = ports[id],
           a = rack.portPoint(p);

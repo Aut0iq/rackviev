@@ -5,6 +5,41 @@ const fs = require('node:fs');
 const path = require('node:path');
 const networkModel = require('./network.js');
 
+// Version 1 installations already have their own cables and comments. Extend
+// the inventory in place without reimporting the original wiring diagram.
+function addFloorSwitches(db) {
+  const device = db.prepare('INSERT INTO devices VALUES (?, ?)');
+  const port = db.prepare('INSERT INTO ports VALUES (?, ?, ?)');
+  for (let floor = 1; floor <= 5; floor++) {
+    for (const unit of [1, 2]) {
+      const id = 'F' + floor + '-' + unit;
+      const y = unit === 1 ? -35 : 35;
+      const d = { id, floor, unit, y, count: 24, type: 'Коммутатор', model: 'Модель не указана' };
+      device.run(id, JSON.stringify(d));
+      for (let n = 1; n <= 24; n++) {
+        const col = Math.floor((n - 1) / 2);
+        const p = {
+          id: id + ':' + n,
+          name: String(n),
+          device: id,
+          pair: null,
+          sfp: false,
+          x: -54 + col * 19 + Math.floor(col / 4) * 10,
+          y: y + (n % 2 ? -9 : 9),
+          vlan: null,
+          tagged: [],
+          pvid: null,
+          bridge: null,
+          role: floor + ' этаж',
+          info: '',
+        };
+        port.run(p.id, id, JSON.stringify(p));
+      }
+    }
+  }
+  db.exec('PRAGMA user_version=2');
+}
+
 function openRack(filename) {
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
@@ -27,7 +62,10 @@ function openRack(filename) {
     for (const [id, text] of Object.entries(comments)) note.run(id, text);
   }
   transaction(() => {
-    if (db.prepare('PRAGMA user_version').get().user_version !== 0) return;
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version === 2) return;
+    if (version === 1) return addFloorSwitches(db);
+    if (version !== 0) throw Error('Неизвестная версия базы RackView');
     const seed = require('./data/initial.json');
     const model = networkModel(seed);
     db.exec(`
@@ -48,6 +86,7 @@ function openRack(filename) {
     for (const n of seed.networks) network.run(n.id, JSON.stringify(n));
     for (const p of Object.values(seed.ports)) port.run(p.id, p.device, JSON.stringify(p));
     putRows(model.validate(seed.cables), model.validateComments(seed.comments));
+    addFloorSwitches(db);
   });
   const configs = (table) =>
     db
@@ -139,7 +178,7 @@ function createServer(filename, host = '127.0.0.1') {
         let length = 0;
         for await (const chunk of req) {
           length += chunk.length;
-          if (length > 1500000) return send(413, {});
+          if (length > 4000000) return send(413, {});
           chunks.push(chunk);
         }
         let input;

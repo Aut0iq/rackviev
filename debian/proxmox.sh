@@ -79,7 +79,11 @@ guestdir=$(guest mktemp -d /root/rackview.XXXXXXXX)
 pct push "$ctid" "$work/install.tar" "$guestdir/install.tar" --perms 0600
 guest tar -xf "$guestdir/install.tar" -C "$guestdir"
 guest rm -f "$guestdir/install.tar"
-args=(--host 0.0.0.0)
+if ((update)); then
+  args=(--update)
+else
+  args=(--host 0.0.0.0)
+fi
 if [[ -n $port ]]; then args+=(--port "$port"); fi
 guest bash "$guestdir/install.sh" "${args[@]}"
 guest rm -rf -- "$guestdir"

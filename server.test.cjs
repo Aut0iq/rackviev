@@ -16,7 +16,14 @@ test('SQLite imports once and keeps changed wiring and comments after restart', 
   const original = first.read();
   assert.deepEqual(original.cables, seed.cables);
   assert.deepEqual(original.comments, seed.comments);
-  for (const k of ['devices', 'networks', 'ports']) assert.deepEqual(first.inventory[k], seed[k]);
+  assert.deepEqual(first.inventory.networks, seed.networks);
+  assert.deepEqual(
+    first.inventory.devices.filter((d) => !d.floor),
+    seed.devices,
+  );
+  for (const p of Object.values(seed.ports)) assert.deepEqual(first.inventory.ports[p.id], p);
+  assert.equal(first.inventory.devices.length, 15);
+  assert.equal(Object.keys(first.inventory.ports).length, 420);
   const modified = {
     ...original,
     comments: { 'SW2:2': 'Кабинет 205\nТелефон' },
@@ -35,6 +42,59 @@ test('SQLite imports once and keeps changed wiring and comments after restart', 
   assert.deepEqual(empty.read().cables, []);
   assert.deepEqual(empty.read().comments, {});
   empty.close();
+});
+
+test('v1 upgrade preserves custom cable rows, comments and revision, even on repeated startup', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rackview-upgrade-'));
+  const file = path.join(dir, 'old.sqlite');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { DatabaseSync } = require('node:sqlite');
+  openRack(file).close();
+  const old = new DatabaseSync(file);
+  old.exec(`
+    DELETE FROM ports WHERE device LIKE 'F%';
+    DELETE FROM devices WHERE id LIKE 'F%';
+    PRAGMA user_version=1;
+    UPDATE rack SET revision=81;
+    DELETE FROM cables WHERE position=0;
+    INSERT INTO cables VALUES(42,'SW2:2','A1:13','Каб. 203','#596575',1);
+    INSERT INTO comments VALUES('SW2:2','Линия с этажа');
+  `);
+  const snapshot = (db) =>
+    ['cables ORDER BY position', 'comments ORDER BY port', 'rack ORDER BY id'].map((table) =>
+      db.prepare('SELECT * FROM ' + table).all(),
+    );
+  const original = snapshot(old);
+  old.close();
+  for (let i = 0; i < 2; i++) {
+    const rack = openRack(file);
+    try {
+      for (let n = 1; n <= 5; n++) {
+        const pair = rack.inventory.devices.filter((d) => d.floor === n);
+        assert.equal(pair.length, 2);
+        for (const d of pair) {
+          const rows = Object.values(rack.inventory.ports).filter((p) => p.device === d.id);
+          assert.equal(rows.length, 24);
+          assert.equal(new Set(rows.map((p) => p.y)).size, 2);
+        }
+      }
+    } finally {
+      rack.close();
+    }
+    const check = new DatabaseSync(file, { readOnly: true });
+    assert.deepEqual(snapshot(check), original);
+    assert.deepEqual(check.prepare('PRAGMA foreign_key_check').all(), []);
+    check.close();
+  }
+  const rack = openRack(file);
+  const state = rack.read();
+  state.cables.push({ a: 'F5-2:24', b: 'F1-1:1', label: '', color: '#596575', sample: false });
+  state.comments['F5-2:24'] = 'Кабинет 512';
+  assert.equal(rack.write(state)[0], 200);
+  rack.close();
+  const again = openRack(file);
+  assert.deepEqual(again.read(), { ...state, revision: 82 });
+  again.close();
 });
 
 test('HTTP validates writes, rejects stale revisions and does not publish private files', async (t) => {

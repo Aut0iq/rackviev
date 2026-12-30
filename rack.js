@@ -4,7 +4,16 @@ const rack = (() => {
   const canvas = document.querySelector('#scene'),
     ctx = canvas.getContext('2d');
   const defaults = { yaw: 0.31, pitch: 0.208, zoom: 1, dx: 0, dy: 0 };
-  const view = { ...defaults, lettering: true, wires: true, active: null, hover: null, drag: null };
+  const view = {
+    ...defaults,
+    floor: 0,
+    region: -1,
+    lettering: true,
+    wires: true,
+    active: null,
+    hover: null,
+    drag: null,
+  };
   const clamp = (v, l, h) => Math.max(l, Math.min(v, h));
   const { sin, cos, hypot } = Math;
   let scale = 1,
@@ -96,7 +105,10 @@ const rack = (() => {
     rect(c, 0, 217, 600, 0.8, '#80868e');
     grain(c, 600, 230);
   }
+  const visiblePort = (id) => !!id && inArea(getDevice(ports[id].device), view.floor);
+  const cabinetHeight = () => (view.floor ? 190 : 400);
   function side(c) {
+    c.scale(1, cabinetHeight() / 400);
     rect(c, 0, 0, 230, 400, grad(c, 0, 0, 130, 390, '#30353d', '#191e26', '#272c34'));
     rect(c, 13, 16, 203, 368, '#0d1016', 4);
     rect(c, 15, 18, 199, 364, grad(c, 20, 10, 95, 320, '#3b4149', '#2b3038', '#242930'), 3);
@@ -113,20 +125,21 @@ const rack = (() => {
     grain(c, 230, 400);
   }
   function face(c) {
-    rect(c, 0, 0, 600, 400, '#070a10');
-    for (let j = 0; j < 6; j++) {
+    const h = cabinetHeight();
+    rect(c, 0, 0, 600, h, '#070a10');
+    for (let j = 0; j <= areaDevices[view.floor].length; j++) {
       const y = 30 + j * 70;
       rect(c, 24, y - 6, 552, 13, grad(c, 0, y - 6, 0, 12, '#000', '#101318', '#030507'));
       for (let i = 0; i < 120; i++) rect(c, 27 + i * 4.5, y - 3, 3, 6, '#010204', 1);
     }
     for (let x of [0, 571]) {
-      rect(c, x, 0, 29, 400, grad(c, x, 0, 29, 0, '#1f242b', '#474d56', '#30363f', '#262c35', '#131720'));
-      for (let y = 31; y < 380; y += 11.7) {
+      rect(c, x, 0, 29, h, grad(c, x, 0, 29, 0, '#1f242b', '#474d56', '#30363f', '#262c35', '#131720'));
+      for (let y = 31; y < h - 20; y += 11.7) {
         rect(c, x + 10, y, 8, 7, '#5a6068', 1);
         rect(c, x + 10, y - 0.9, 8, 7, '#0a0c11', 1);
       }
     }
-    for (let y of [0, 377]) {
+    for (let y of [0, h - 23]) {
       rect(c, 0, y, 600, 23, grad(c, 0, y, 0, 23, '#4e5560', '#333943', '#282e37', '#191e27'));
       rect(c, 1, y, 598, 1, '#777e87');
       rect(c, 1, y + 22, 598, 1, '#090d13');
@@ -138,8 +151,8 @@ const rack = (() => {
           rect(c, x, y + 6.6, 3.1, 9, '#0c1016', 1);
         }
     }
-    for (let d of devices) {
-      const y = 200 + d.y;
+    for (let d of areaDevices[view.floor]) {
+      const y = h / 2 + d.y;
       for (let x of [22, 546]) {
         rect(c, x, y - 26, 32, 52, grad(c, x, 0, 31, 0, '#181c22', '#40464d', '#24282e'), 2);
         for (let off of [-16, 16]) {
@@ -148,7 +161,7 @@ const rack = (() => {
         }
       }
     }
-    grain(c, 600, 400);
+    grain(c, 600, h);
   }
   function socket(c, x, y, w, h, flip, on) {
     c.save();
@@ -185,16 +198,24 @@ const rack = (() => {
     grain(c, 504, 54);
     c.translate(252, 27);
     if (!white) {
-      label(c, d.combo ? 'D-Link' : 'tp-link', -213, -9, 12, '#fff', 600);
-      label(c, d.combo ? 'DGS-1210-52' : d.count + '-Port Gigabit Switch', -213, 13, 4.4, '#d7e0e6');
+      if (d.floor) rect(c, -250, -26, 4, 52, colors[d.floor - 1]);
+      label(c, d.floor ? areaName(d.floor) : d.combo ? 'D-Link' : 'tp-link', -213, -9, 12, '#fff', 600);
+      label(
+        c,
+        d.floor ? '24 × RJ-45' : d.combo ? 'DGS-1210-52' : d.count + '-Port Gigabit Switch',
+        -213,
+        13,
+        4.4,
+        '#d7e0e6',
+      );
       light(c, -226, 2, true, 1.9);
       label(c, 'Power', -212, 2, 5);
-      if (d.id === 'SW2') {
+      if (d.id === 'SW2' || d.floor) {
         for (let col = 0; col < 12; col++) {
           const x = -163 + col * 7 + Math.floor(col / 4) * 4;
           for (let row = 0; row < 2; row++) {
             const n = col * 2 + row + 1;
-            light(c, x, row ? 4 : -4, !!attached('SW2:' + n), 1.45);
+            light(c, x, row ? 4 : -4, !!attached(d.id + ':' + n), 1.45);
             label(c, n, x, row ? 11 : -11, 4.4, ink, 500);
           }
         }
@@ -254,7 +275,22 @@ const rack = (() => {
   }
   // The schematic has larger numbered sockets and separate wiring lanes.
   const diagramPitch = 94;
-  const diagramDevices = devices.map((d, i) => ({ ...d, y: (i - 2) * diagramPitch }));
+  // Clockwise around the main cabinet, leaving corridors between groups for uplinks.
+  const groups = [
+    [0, 0],
+    [0, -414],
+    [553, -108],
+    [350, 414],
+    [-350, 414],
+    [-553, -108],
+  ].map(([x, y], area) => ({ x, y, area, w: area ? 402 : 628, h: area ? 254 : 532 }));
+  const diagramDevices = areaDevices.flatMap((rows, n) =>
+    rows.map((d, i) => ({
+      ...d,
+      x: groups[n].x,
+      y: groups[n].y + (i - (rows.length - 1) / 2) * diagramPitch + (n ? 15 : 0),
+    })),
+  );
   const diagramPorts = Object.values(ports).map((p) => {
     const d = getDevice(p.device);
     const number = Number(p.id.split(':')[1].replace('S', ''));
@@ -264,14 +300,18 @@ const rack = (() => {
         : d.count / 2 + number - 1
       : Math.floor((number - 1) / 2);
     const spacing = d.combo ? 15.3 : 28;
-    const x = -137 + column * spacing + (d.combo ? Math.floor(column / 8) * 4 : Math.floor(column / 4) * 6);
+    const area = d.floor || 0;
+    const x = area
+      ? groups[area].x - 75 + column * 21 + Math.floor(column / 4) * 3
+      : -137 + column * spacing + (d.combo ? Math.floor(column / 8) * 4 : Math.floor(column / 4) * 6);
     const direction = p.y < d.y ? -1 : 1;
     return {
       ...p,
       x,
       y: diagramDevices.find((row) => row.id === p.device).y + direction * 9,
       direction,
-      width: d.combo ? 13.6 : 25,
+      area,
+      width: area ? 19 : d.combo ? 13.6 : 25,
       text: p.sfp ? (d.combo ? p.name.slice(-2) : 'S' + p.name.slice(-1)) : p.name,
     };
   });
@@ -281,23 +321,36 @@ const rack = (() => {
     return project(p.x, p.y, 25);
   }
   function wireSide(a, b) {
-    return a.x + (b?.x ?? a.x) > 50 ? 1 : -1;
+    if (b && a.area !== b.area) return Math.sign(groups[b.area].x - groups[a.area].x) || 1;
+    return a.x + (b?.x ?? a.x) - groups[a.area].x * 2 > 50 ? 1 : -1;
   }
   const gapCenter = (p) => p.y + p.direction * (diagramPitch / 2 - 9);
-  const sameGap = (a, b) => !!b && gapCenter(a) === gapCenter(b);
+  const sameGap = (a, b) => !!b && a.area === b.area && gapCenter(a) === gapCenter(b);
   function circuit(c, i, lanes) {
     const a = diagramIndex[c.a],
       b = diagramIndex[c.b];
     const side = wireSide(a, b);
-    const edge = side * (281 + 9 * (i % 4));
+    const edge = groups[a.area].x + side * (a.area ? 185 + 4 * (i % 4) : 281 + 9 * (i % 4));
     const start = lanes.get(a.id);
     const direct = sameGap(a, b);
     const nodes = [[a.x, a.y]];
     if (!direct || a.x !== b.x) {
       nodes.push([a.x, start]);
       if (!direct) {
-        nodes.push([edge, start]);
-        if (b) nodes.push([edge, lanes.get(b.id)]);
+        if (b && a.area !== b.area) {
+          const channel = (p, peer) => {
+            const g = groups[p.area];
+            if (p.area === 2 || p.area === 5) return Math.sign(g.x) * (330 + (i % 5) * 3);
+            return g.x + wireSide(p, peer) * (g.w / 2 + 8 + (i % 5) * 3);
+          };
+          const ax = channel(a, b),
+            bx = channel(b, a);
+          const via = (a.area === 1 || b.area === 1 ? -1 : 1) * (271 + (i % 5) * 3);
+          nodes.push([ax, start], [ax, via], [bx, via], [bx, lanes.get(b.id)]);
+        } else {
+          nodes.push([edge, start]);
+          if (b) nodes.push([edge, lanes.get(b.id)]);
+        }
       }
       if (b) nodes.push([b.x, direct ? start : lanes.get(b.id)]);
     }
@@ -325,7 +378,7 @@ const rack = (() => {
       if (direct && a.x === b.x) continue;
       for (const p of direct || !b ? [a] : [a, b]) {
         const gap = gapCenter(p);
-        const key = gap + '/' + side;
+        const key = p.area + '/' + gap + '/' + side;
         if (!gaps.has(key)) gaps.set(key, { gap, group: [] });
         gaps.get(key).group.push(p);
       }
@@ -339,7 +392,9 @@ const rack = (() => {
   }
   function focusedDevices(focus) {
     const ids = new Set();
-    if (focus?.cable) {
+    if (focus?.area !== undefined) {
+      for (const d of areaDevices[focus.area]) ids.add(d.id);
+    } else if (focus?.cable) {
       const { a, b } = focus.cable;
       ids.add(ports[a].device);
       if (b) ids.add(ports[b].device);
@@ -368,24 +423,68 @@ const rack = (() => {
     return { focus, outlined, connected };
   }
   const paintOrder = (a, b) => Number(a.lit) - Number(b.lit) || Number(a.direct) - Number(b.direct);
+  const shown = (area) => view.region === -1 || area === view.region;
   function schematic() {
     const { focus, outlined, connected } = highlights();
     const lanes = wireLanes();
-    const routes = cables.map((c, i) => circuit(c, i, lanes));
+    const routes = cables.flatMap((c, i) => {
+      const a = shown(diagramIndex[c.a].area),
+        b = c.b && shown(diagramIndex[c.b].area);
+      if (!a && !b) return [];
+      if (!c.b || (a && b)) return circuit(c, i, lanes);
+      const stub = circuit({ a: a ? c.a : c.b, b: null }, i, lanes);
+      return { ...stub, c };
+    });
     for (const r of routes) r.lit = connected.has(r.c.a);
     routes.sort(paintOrder);
     ctx.save();
     ctx.translate(...center);
     ctx.scale(scale, scale);
+    for (const g of groups) {
+      const { x, y, w, h, area } = g;
+      if (!shown(area)) continue;
+      const left = x - w / 2,
+        top = y - h / 2,
+        accent = area ? colors[area - 1] : '#235eef';
+      const lit = view.hover?.area === area;
+      rect(ctx, left, top + 5, w, h, '#233e6b12', 16);
+      rect(ctx, left, top, w, h, lit ? accent : '#c1cfe4', 16);
+      rect(ctx, left + 2, top + 2, w - 4, h - 4, lit ? '#eff5ff' : '#ffffff', 14);
+      disc(ctx, left + 25, top + 23, 7, accent);
+      label(ctx, areaName(area), left + 43, top + 24, clamp(14 / scale, 21, 32), '#193052', 700, 'left');
+      label(
+        ctx,
+        area ? '2 × 24 порта' : '5 устройств',
+        x + w / 2 - 20,
+        top + 24,
+        clamp(10 / scale, 15, 22),
+        '#5c7190',
+        500,
+        'right',
+      );
+    }
     for (const d of diagramDevices) {
+      if (!shown(d.floor || 0)) continue;
       const lit = outlined.has(d.id);
+      if (d.floor) {
+        const left = d.x - 182;
+        rect(ctx, left, d.y - 24, 364, 48, lit ? '#3473f2' : '#bbcbe1', 6);
+        rect(ctx, left + 1.5, d.y - 22.5, 361, 45, '#f6f9fe', 5);
+        rect(ctx, left + 5, d.y - 19, 80, 38, lit ? '#1d55c9' : '#21324a', 4);
+        rect(ctx, left + 5, d.y - 19, 5, 38, colors[d.floor - 1], 2);
+        label(ctx, d.id, left + 47, d.y + 1, clamp(11 / scale, 17, 25), 'white', 700);
+        continue;
+      }
       if (lit) rect(ctx, -273, d.y - 24, 546, 48, '#3473f2', 6);
       else rect(ctx, -272, d.y - 23, 544, 46, '#bfcddf', 5);
       rect(ctx, -271, d.y - 22, 542, 44, '#ffffff', 4);
       rect(ctx, -267, d.y - 18, 107, 36, lit ? '#1d55c9' : '#21324a', 3);
-      label(ctx, d.id, -258, d.y - 5, 10.5, 'white', 700, 'left');
-      label(ctx, d.model.split(' ')[0], -168, d.y - 5, 7.5, '#c6daff', 550, 'right');
-      label(ctx, d.model.split(' ')[1] || '24 × RJ-45', -258, d.y + 8, 7.3, '#cfdeef', 500, 'left');
+      if (scale < 0.92) label(ctx, d.id, -213, d.y, clamp(11 / scale, 18, 26), 'white', 700);
+      else {
+        label(ctx, d.id, -258, d.y - 5, 10.5, 'white', 700, 'left');
+        label(ctx, d.model.split(' ')[0], -168, d.y - 5, 7.5, '#c6daff', 550, 'right');
+        label(ctx, d.model.split(' ')[1] || '24 × RJ-45', -258, d.y + 8, 7.3, '#cfdeef', 500, 'left');
+      }
       if (d.ip) label(ctx, d.ip, 231, d.id === 'A2' ? d.y - 9 : d.y, 8.5, '#516583', 550);
       if (d.combo) label(ctx, 'SFP', 250, d.y - 19.2, 5.1, '#5772a8', 600);
     }
@@ -407,6 +506,7 @@ const rack = (() => {
     ctx.translate(...center);
     ctx.scale(scale, scale);
     for (const p of diagramPorts) {
+      if (!shown(p.area)) continue;
       const { x, y, width: w } = p;
       const wire = attached(p.id);
       const color = wire?.color || getNetwork(p.vlan)?.color || (p.tagged.length ? '#4671d7' : null);
@@ -455,9 +555,10 @@ const rack = (() => {
     plane([x, y, z], X, Y, w, h, draw);
   }
   function housing() {
+    const h = cabinetHeight();
     const right = view.yaw >= 0;
     ctx.save();
-    const [sx, sy] = project(10, 203, -115);
+    const [sx, sy] = project(10, h / 2 + 3, -115);
     ctx.translate(sx, sy);
     ctx.scale(1, Math.max(0.052, Math.abs(sin(view.pitch)) * 0.51));
     let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 387 * scale);
@@ -466,11 +567,11 @@ const rack = (() => {
     g.addColorStop(1, '#31405a00');
     disc(ctx, 0, 0, 388 * scale, g);
     ctx.restore();
-    if (view.yaw) plane([right ? 300 : -300, -200, -230], Z, Y, 230, 400, texture('side', 230, 400, side));
+    if (view.yaw) plane([right ? 300 : -300, -h / 2, -230], Z, Y, 230, h, texture('side' + h, 230, h, side));
     if (view.pitch)
-      plane([-300, view.pitch > 0 ? -200 : 200, -230], X, Z, 600, 230, texture('top', 600, 230, top));
-    frontPlane(-300, -200, 0, 600, 400, texture('face', 600, 400, face));
-    for (const d of devices) {
+      plane([-300, view.pitch > 0 ? -h / 2 : h / 2, -230], X, Z, 600, 230, texture('top', 600, 230, top));
+    frontPlane(-300, -h / 2, 0, 600, h, texture('face' + h, 600, h, face));
+    for (const d of areaDevices[view.floor]) {
       const y = d.y - 27;
       plane([-252, view.pitch >= 0 ? y : y + 54, 0], X, Z, 504, 7, (c) =>
         rect(c, 0, 0, 504, 7, d.ip ? '#aab0b8' : '#373b42'),
@@ -490,7 +591,7 @@ const rack = (() => {
         rect(c, 0, 0.6, 37, 22, '#0b0c0e', 2);
         rect(c, 0, 0, 37, 21, grad(c, 0, 0, 0, 21, '#59616d', '#343b47', '#2a3039'), 2);
         rect(c, 0.7, 0.7, 35.6, 19.5, '#20262f', 1.5);
-        label(c, d.id, 18.5, 10.8, 12.2, '#f9fafc', 700);
+        label(c, d.id, 18.5, 10.8, d.floor ? 10.6 : 12.2, '#f9fafc', 700);
       });
     }
   }
@@ -694,16 +795,23 @@ const rack = (() => {
   }
   function cableLayer() {
     const { focus, outlined, connected } = highlights();
-    const lines = cables.map((c, i) => {
-      const a = ports[c.a],
-        b = ports[c.b];
-      const direct =
-        sameGap(diagramIndex[c.a], diagramIndex[c.b]) && Math.abs(b.x - a.x) < 70 && Math.abs(b.y - a.y) > 40;
-      return { c, line: curve(c, i, direct), direct, lit: connected.has(c.a) };
-    });
+    const lines = cables
+      .filter((c) => visiblePort(c.a) || visiblePort(c.b))
+      .map((c, i) => {
+        const local = visiblePort(c.a) ? { a: c.a, b: visiblePort(c.b) ? c.b : null } : { a: c.b, b: null };
+        const a = ports[local.a],
+          b = ports[local.b];
+        const direct =
+          b &&
+          sameGap(diagramIndex[c.a], diagramIndex[c.b]) &&
+          Math.abs(b.x - a.x) < 70 &&
+          Math.abs(b.y - a.y) > 40;
+        return { c, line: curve(local, i, direct), direct, lit: connected.has(c.a) };
+      });
     lines.sort(paintOrder);
     for (const device of outlined) {
       const d = getDevice(device);
+      if (!inArea(d, view.floor)) continue;
       frontPlane(-253, d.y - 28, 8, 0, 0, (c) => {
         c.strokeStyle = '#589aff';
         c.lineWidth = 2.1;
@@ -720,7 +828,7 @@ const rack = (() => {
         const { color } = c;
         ctx.save();
         if (focus && !lit) ctx.globalAlpha = 0.05;
-        for (const id of [c.a, c.b]) if (id) plug(ports[id], color);
+        for (const id of [c.a, c.b]) if (visiblePort(id)) plug(ports[id], color);
         if (lit) strokeLine(line, 13 * scale, '#ffffffcd');
         strokeLine(line, 10 * scale, tint(color, 0.42));
         strokeLine(line, 9 * scale, tint(color, 0.76), scale * 0.5);
@@ -733,6 +841,7 @@ const rack = (() => {
       }
     }
     for (const p of Object.values(ports)) {
+      if (!visiblePort(p.id)) continue;
       if (
         connected.has(p.id) ||
         (focus?.vlan && inVlan(p, focus.vlan)) ||
@@ -810,14 +919,19 @@ const rack = (() => {
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingQuality = 'high';
     scale =
-      Math.min(W / (W < 670 ? 714 : 762), Math.max(100, H - (H < 490 ? 103 : H < 620 ? 155 : 178)) / 482) *
-      view.zoom;
+      Math.min(
+        W / (W < 670 ? 714 : 762),
+        Math.max(100, H - (H < 490 ? 103 : H < 620 ? 155 : 178)) / (view.floor ? 310 : 482),
+      ) * view.zoom;
     center = [W / 2 + view.dx, H / 2 + view.dy];
     hitLines = [];
     hitPlugs = [];
     if (view.flat) {
+      const target = groups[view.region] || { w: 1498, h: 1082, x: 0, y: 0 };
       scale =
-        Math.min(W / 642, Math.max(100, H - (H < 490 ? 96 : 150)) / (diagramPitch * 5 + 12)) * view.zoom;
+        Math.min(W / (target.w + 44), Math.max(100, H - (H < 490 ? 96 : 138)) / (target.h + 28)) * view.zoom;
+      center[0] -= scale * target.x;
+      center[1] -= scale * target.y;
       schematic();
     } else {
       housing();
@@ -840,10 +954,13 @@ const rack = (() => {
   function atPort(x, y) {
     const [u, v] = local(x, y);
     if (view.flat)
-      return diagramPorts.find((p) => Math.abs(p.x - u) <= p.width / 2 + 0.6 && Math.abs(p.y - v) <= 8)?.id;
+      return diagramPorts.find(
+        (p) => shown(p.area) && Math.abs(p.x - u) <= p.width / 2 + 0.6 && Math.abs(p.y - v) <= 8,
+      )?.id;
     let found,
       dist = 100;
     for (const p of Object.values(ports)) {
+      if (!visiblePort(p.id)) continue;
       const l = hypot(u - p.x, v - p.y);
       if (l < dist) {
         found = p;
@@ -876,12 +993,20 @@ const rack = (() => {
     if (line) return { cable: line.c };
     const port = atPort(x, y);
     if (port) return { port, cable: attached(port) };
-    const device = (view.flat ? diagramDevices : devices).find(
+    const device = (view.flat ? diagramDevices : areaDevices[view.floor]).find(
       (d) =>
+        (!view.flat || shown(d.floor || 0)) &&
         Math.abs(v - d.y) <= (view.flat ? 23 : 27) &&
-        (view.flat ? Math.abs(u) <= 272 : u >= -291 && u <= 252),
+        (view.flat ? Math.abs(u - d.x) <= (d.floor ? 182 : 272) : u >= -291 && u <= 252),
     );
-    return device ? { device: device.id } : null;
+    if (device) return { device: device.id };
+    if (view.flat) {
+      const g = groups.find(
+        (g) => shown(g.area) && Math.abs(u - g.x) <= g.w / 2 && Math.abs(v - g.y + g.h / 2 - 22) <= 22,
+      );
+      if (g) return { area: g.area };
+    }
+    return null;
   }
   new ResizeObserver(draw).observe(canvas);
   return { view, draw, resetTextures, hit, atPort, canvas, defaults, clamp, portPoint, focusedDevices };

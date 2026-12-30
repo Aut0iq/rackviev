@@ -8,6 +8,9 @@ envfile=/etc/default/rackview
 for f in "$base" "$state" "$db" "$envfile" "$unit"; do
   [[ ! -L $f ]] || fail "Путь не должен быть символической ссылкой: $f"
 done
+if ((update)) && [[ ! -s $db || ! -f $db ]]; then
+  fail "Для обновления нужна существующая база $db. Установка остановлена."
+fi
 if [[ -f $envfile ]]; then
   [[ -n $host ]] || host=$(sed -n 's/^RACK_HOST=//p' "$envfile")
   [[ -n $port ]] || port=$(sed -n 's/^RACK_PORT=//p' "$envfile")
@@ -57,6 +60,25 @@ db.prepare('SELECT revision FROM rack').get();
 backup(db, process.argv[3]).then(()=>db.close());
 JS
   echo "Резервная копия $backup/rackview.sqlite"
+  # Rehearse on a disposable copy. The backup stays in its original format.
+  cp "$backup/rackview.sqlite" "$work/trial.sqlite"
+  "$new/node" - "$new/server.cjs" "$work/trial.sqlite" <<'JS'
+const {DatabaseSync} = require('node:sqlite');
+const {deepStrictEqual} = require('node:assert/strict');
+const {openRack} = require(process.argv[2]);
+const file = process.argv[3];
+function snapshot() {
+  const db = new DatabaseSync(file,{readOnly:true});
+  try {
+    return ['cables ORDER BY position','comments ORDER BY port','rack ORDER BY id']
+      .map(table=>db.prepare('SELECT * FROM '+table).all());
+  } finally { db.close(); }
+}
+const before = snapshot();
+openRack(file).close();
+deepStrictEqual(snapshot(), before, 'Кабели или комментарии изменились. Обновление отменено.');
+console.log('Проверено кабелей: '+before[0].length+', комментариев: '+before[1].length);
+JS
 else
   install -m 0600 -o rackview -g rackview data/rackview.sqlite "$db"
 fi

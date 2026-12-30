@@ -4,32 +4,56 @@ const deviceStrip = $('#deviceStrip');
 const fields = [$('#query'), $('#vlanFilter'), $('#stateFilter')];
 const portRows = $('#portRows');
 let selectedDevice = 'A2';
+let tableFloor = 0;
 let cameraMode = 'rack';
 let lastEdit = null;
 const allPorts = Object.values(ports);
 
-deviceStrip.innerHTML =
-  '<button data-device="all" title="Порты всех устройств">' +
-  icon('table') +
-  'Все</button>' +
-  devices
-    .map(
-      (d) =>
-        '<button data-device="' +
-        d.id +
-        '">' +
-        thumb(d) +
-        '<span><b data-id="' +
-        d.id +
-        '">' +
-        d.id +
-        ' · ' +
-        d.type +
-        '</b><small>' +
-        model(d) +
-        '</small></span></button>',
-    )
-    .join('');
+const floorTabs = $('#floorTabs');
+floorTabs.innerHTML = floors
+  .map(
+    (n) =>
+      '<button data-floor="' +
+      n +
+      '">' +
+      (n ? dot(colors[n - 1]) : icon('front')) +
+      areaName(n) +
+      '</button>',
+  )
+  .join('');
+function showDeviceStrip() {
+  deviceStrip.classList.toggle('pair', !!tableFloor);
+  deviceStrip.innerHTML =
+    '<button data-device="all" title="Порты всех устройств">' +
+    icon('table') +
+    'Все</button>' +
+    (tableFloor ? '<button data-device="pair" title="Все порты этажа">Оба</button>' : '') +
+    areaDevices[tableFloor]
+      .map(
+        (d) =>
+          '<button data-device="' +
+          d.id +
+          '">' +
+          thumb(d) +
+          '<span><b data-id="' +
+          d.id +
+          '">' +
+          d.id +
+          ' · ' +
+          d.type +
+          '</b><small>' +
+          model(d) +
+          '</small></span></button>',
+      )
+      .join('');
+}
+floorTabs.onclick = (e) => {
+  const btn = e.target.closest('[data-floor]');
+  if (!btn) return;
+  tableFloor = Number(btn.dataset.floor);
+  selectedDevice = tableFloor ? 'pair' : 'A2';
+  resetFilters();
+};
 $('#vlanFilter').insertAdjacentHTML(
   'beforeend',
   networks.map((n) => '<option value="' + n.id + '">VLAN ' + n.id + ' · ' + n.name + '</option>').join(''),
@@ -44,7 +68,12 @@ function firstFreePort() {
 function currentRows() {
   const [query, vlan, state] = fields.map((el) => el.value.toLowerCase().trim());
   return allPorts.filter((p) => {
-    if (selectedDevice !== 'all' && selectedDevice !== p.device) return false;
+    if (
+      selectedDevice === 'pair'
+        ? !inArea(getDevice(p.device), tableFloor)
+        : selectedDevice !== 'all' && selectedDevice !== p.device
+    )
+      return false;
     if (vlan && !inVlan(p, Number(vlan))) return false;
     const c = attached(p.id);
     if (
@@ -104,7 +133,7 @@ function tableRow(p) {
   return (
     '<tr><th scope="row"><span class="portName">' +
     icon('jack') +
-    (selectedDevice === 'all' ? p.device + ' / ' : '') +
+    (!getDevice(selectedDevice) ? p.device + ' / ' : '') +
     id +
     '</span></th><td>' +
     (p.tagged.length
@@ -141,17 +170,28 @@ function growNote(field) {
 }
 function renderTable(reset = false) {
   if (registry.hidden) return;
+  const device = getDevice(selectedDevice);
+  if (device) tableFloor = device.floor || 0;
+  if (deviceStrip.dataset.floor !== String(tableFloor)) {
+    showDeviceStrip();
+    deviceStrip.dataset.floor = tableFloor;
+  }
+  for (const btn of floorTabs.children)
+    btn.setAttribute('aria-pressed', Number(btn.dataset.floor) === tableFloor && selectedDevice !== 'all');
   const rows = currentRows();
   deviceStrip
     .querySelectorAll('button')
     .forEach((el) => el.setAttribute('aria-pressed', el.dataset.device === selectedDevice));
   $('#portTitle').innerHTML =
-    (selectedDevice === 'all' ? 'Все порты' : 'Порты ' + selectedDevice) +
+    (selectedDevice === 'all'
+      ? 'Все порты'
+      : selectedDevice === 'pair'
+        ? areaName(tableFloor)
+        : 'Порты ' + selectedDevice) +
     ' <span class="count">' +
     rows.length +
     '</span>' +
-    (selectedDevice === 'all' ? '' : '<small>' + model(getDevice(selectedDevice)) + '</small>');
-  const device = getDevice(selectedDevice);
+    (device ? '<small>' + model(device) + '</small>' : '');
   if (device?.version) {
     $('#portTitle').insertAdjacentHTML(
       'beforeend',

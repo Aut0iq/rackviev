@@ -4,8 +4,8 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 case "${1:-}" in
   -h|--help)
-    echo "RackView · Debian 12 / Proxmox VE 9 · @ARCH@"
-    echo "  sudo bash $0 [--host 127.0.0.1] [--port 5173]"
+    echo "RackView 1.1.0 · Debian 12 / Proxmox VE 9 · @ARCH@"
+    echo "  sudo bash $0 [--update] [--host 127.0.0.1] [--port 5173]"
     echo "  bash $0 --proxmox [--bridge vmbr0] [--storage local-lvm] [--vlan 20] [--ctid 110]"
     echo "  bash $0 --proxmox --update --ctid 110"
     echo "  bash $0 --extract NEW_DIRECTORY"

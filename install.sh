@@ -6,7 +6,7 @@ cd -- "$(dirname -- "$0")"
 fail() { echo "RackView: $*" >&2; exit 1; }
 usage() {
   cat <<'HELP'
-Debian 12: sudo bash install.sh [--host 127.0.0.1] [--port 5173]
+Debian 12: sudo bash install.sh [--update] [--host 127.0.0.1] [--port 5173]
 Proxmox VE 9: bash install.sh --proxmox [--bridge vmbr0] [--storage local-lvm]
    [--template-storage local] [--ctid 110] [--vlan 20] [--port 5173] [--update]
 Для смены порта при обновлении укажите --port. Адрес LXC выдаётся по DHCP.
@@ -19,7 +19,7 @@ while (( $# )); do
   case "$1" in
     --help|-h) usage; exit 0 ;;
     --proxmox) pve=1 ;;
-    --update) update=1; pve=1 ;;
+    --update) update=1 ;;
     --ctid|--storage|--bridge|--template-storage|--vlan|--port|--host)
       [[ $# -ge 2 && -n $2 ]] || fail "Укажите значение $1"
       case "$1" in

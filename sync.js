@@ -1,6 +1,10 @@
 'use strict';
 const initialState = JSON.parse(document.getElementById('initial').textContent);
 const { devices, networks, ports } = initialState;
+const floors = [0, 1, 2, 3, 4, 5];
+const areaName = (n) => (n === -1 ? 'Вся схема' : n === 0 ? 'Основной шкаф' : n + ' этаж');
+const inArea = (d, n) => (d.floor || 0) === n;
+const areaDevices = floors.map((n) => devices.filter((d) => inArea(d, n)));
 const { trunkCaption, inVlan, colors, getNetwork, getDevice, validate, validateComments } =
   networkModel(initialState);
 let cables = validate(initialState.cables);

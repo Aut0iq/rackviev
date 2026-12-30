@@ -31,6 +31,7 @@
     </header>
     <main id="registry" aria-label="Таблица портов">
       <div id="catalog">
+        <div id="floorTabs" role="group" aria-label="Расположение коммутаторов"></div>
         <div id="deviceStrip" role="group" aria-label="Выбор устройства"></div>
         <section id="portBook">
           <div class="tools">
@@ -100,6 +101,9 @@
           </div>
           <div class="spacer"></div>
           <div class="group"><button data-icon="max" id="expand" title="Развернуть модель"></button></div>
+        </div>
+        <div id="locationBox" class="group">
+          <select id="rackLocation" aria-label="Расположение в шкафу"></select>
         </div>
         <div id="zoom" class="group">
           <button id="less" data-icon="minus" title="Уменьшить"></button
